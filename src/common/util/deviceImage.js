@@ -20,6 +20,15 @@ export const getDeviceImageUrl = (device) => {
   return `/api/media/${encodeURIComponent(device.uniqueId)}/${encodeURIComponent(fileName)}${suffix}`;
 };
 
+const appearancePayload = (device, cardImage) => ({
+  cardImage,
+  mapMarker: device.attributes?.mapMarker || null,
+  marker3d: device.attributes?.mapMarker3d || null,
+  markerCategory: device.attributes?.mapMarker3dCategory || null,
+  markerModel: device.attributes?.mapMarker3dModel || null,
+  markerColor: device.attributes?.mapMarker3dColor || null,
+});
+
 export const uploadDeviceImage = async (
   device,
   file,
@@ -31,26 +40,23 @@ export const uploadDeviceImage = async (
     body: file,
   });
   const image = versionDeviceImage(await uploadResponse.text(), version);
-  const updateResponse = await request(`/api/devices/${device.id}`, {
+  await request(`/api/devices/${device.id}/appearance`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...device,
-      attributes: { ...device.attributes, [deviceImageAttribute]: image },
-    }),
+    body: JSON.stringify(appearancePayload(device, image)),
   });
-  return updateResponse.json();
+  return {
+    ...device,
+    attributes: { ...device.attributes, [deviceImageAttribute]: image },
+  };
 };
 
 export const deleteDeviceImage = async (device, request = fetchOrThrow) => {
   await request(`/api/devices/${device.id}/image`, { method: 'DELETE' });
-  const updateResponse = await request(`/api/devices/${device.id}`, {
+  await request(`/api/devices/${device.id}/appearance`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...device,
-      attributes: removeDeviceImage(device.attributes),
-    }),
+    body: JSON.stringify(appearancePayload(device, null)),
   });
-  return updateResponse.json();
+  return { ...device, attributes: removeDeviceImage(device.attributes) };
 };

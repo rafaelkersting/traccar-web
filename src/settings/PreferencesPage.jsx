@@ -298,7 +298,7 @@ const PreferencesPage = () => {
                     control={
                       <Checkbox
                         checked={
-                          attributes.hasOwnProperty('mapFollow') ? attributes.mapFollow : false
+                          attributes.hasOwnProperty('mapFollow') ? attributes.mapFollow : true
                         }
                         onChange={(e) =>
                           setAttributes({ ...attributes, mapFollow: e.target.checked })

@@ -49,7 +49,7 @@ test('upload substitui a imagem, mantém o marcador e persiste a versão nova', 
     calls.map(({ url, options }) => [url, options.method]),
     [
       ['/api/devices/7/image', 'POST'],
-      ['/api/devices/7', 'PUT'],
+      ['/api/devices/7/appearance', 'PUT'],
     ],
   );
   assert.equal(updated.attributes.deviceImage, 'device.webp?v=3000');
@@ -65,9 +65,7 @@ test('remoção exclui o arquivo, limpa somente a imagem do card e persiste o di
   };
   const request = async (url, options) => {
     calls.push({ url, options });
-    return options.method === 'PUT'
-      ? { json: async () => JSON.parse(options.body) }
-      : { json: async () => null };
+    return { json: async () => (options.body ? JSON.parse(options.body) : null) };
   };
 
   const updated = await deleteDeviceImage(device, request);
@@ -76,7 +74,7 @@ test('remoção exclui o arquivo, limpa somente a imagem do card e persiste o di
     calls.map(({ url, options }) => [url, options.method]),
     [
       ['/api/devices/8/image', 'DELETE'],
-      ['/api/devices/8', 'PUT'],
+      ['/api/devices/8/appearance', 'PUT'],
     ],
   );
   assert.equal(updated.attributes.deviceImage, undefined);
