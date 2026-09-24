@@ -1,6 +1,6 @@
 {
   "name": "traccar",
-  "version": "6.14.5",
+  "version": "6.14.5-kersting.1",
   "type": "module",
   "private": true,
   "dependencies": {
