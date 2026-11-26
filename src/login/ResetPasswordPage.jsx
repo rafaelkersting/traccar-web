@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, TextField, Typography, Snackbar, IconButton } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import LoginLayout from './LoginLayout';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { snackBarDurationShortMs } from '../common/util/duration';
@@ -33,12 +33,15 @@ const ResetPasswordPage = () => {
   const navigate = useNavigate();
   const t = useTranslation();
 
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get('passwordReset');
+  const { hash } = useLocation();
+  const token = new URLSearchParams(hash.slice(1)).get('passwordReset');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const canSubmit = token
+    ? password.length >= 12 && !!password.trim()
+    : /(.+)@(.+)\.(.{2,})/.test(email);
 
   const handleSubmit = useCatch(async (event) => {
     event.preventDefault();
@@ -85,7 +88,8 @@ const ResetPasswordPage = () => {
             label={t('userPassword')}
             name="password"
             value={password}
-            autoComplete="current-password"
+            autoComplete="new-password"
+            slotProps={{ htmlInput: { minLength: 12, maxLength: 128 } }}
             onChange={(event) => setPassword(event.target.value)}
           />
         )}
@@ -94,7 +98,7 @@ const ResetPasswordPage = () => {
           color="secondary"
           type="submit"
           onClick={handleSubmit}
-          disabled={!/(.+)@(.+)\.(.{2,})/.test(email) && !password}
+          disabled={!canSubmit}
           fullWidth
         >
           {t('loginReset')}
