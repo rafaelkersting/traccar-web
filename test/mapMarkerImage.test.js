@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   getMapMarkerUrl,
   mapMarkerImageLimits,
@@ -9,7 +10,6 @@ import {
 } from '../src/common/util/mapMarkerImage.js';
 import {
   createDeviceMarkerImageKey,
-  deviceMarkerOpacityExpression,
   mapMarkerVisualSizes,
   resolveDeviceMarkerImage,
 } from '../src/map/core/deviceMarker.js';
@@ -129,15 +129,11 @@ test('usa 44 px normalmente e 52 px quando o dispositivo está selecionado', () 
   });
 });
 
-test('preserva cor e contraste do marcador personalizado mesmo offline', () => {
-  assert.deepEqual(deviceMarkerOpacityExpression, [
-    'case',
-    ['get', 'customMarker'],
-    1,
-    ['==', ['get', 'markerState'], 'offline'],
-    0.55,
-    1,
-  ]);
+test('mantém ícones padrão e personalizados opacos e indica estado no contorno', () => {
+  const layers = readFileSync(new URL('../src/map/MapPositions.js', import.meta.url), 'utf8');
+  assert.match(layers, /'icon-opacity': 1,/);
+  assert.match(layers, /'circle-stroke-opacity': 1,/);
+  assert.match(layers, /'circle-stroke-color': \[\s*'match',\s*\['get', 'markerState'\]/);
 });
 
 test('gera chave estável e diferente para cada versão da imagem', () => {

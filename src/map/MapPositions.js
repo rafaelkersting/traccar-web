@@ -9,7 +9,7 @@ import { useAttributePreference } from '../common/util/preferences';
 import { useCatchCallback } from '../reactHelper';
 import { findFonts, fromMapCoordinates, toMapCoordinates } from './core/mapUtil';
 import useDeviceMarkerImages from './core/useDeviceMarkerImages';
-import { deviceMarkerOpacityExpression, resolveDeviceMarkerImage } from './core/deviceMarker';
+import { resolveDeviceMarkerImage } from './core/deviceMarker';
 import {
   createMarkerTransition,
   isRotatableVehicleMarker,
@@ -172,7 +172,7 @@ const MapPositions = ({
             '#757575',
           ],
           'circle-stroke-width': source === selected ? 3.5 : 2,
-          'circle-opacity': ['case', ['==', ['get', 'markerState'], 'offline'], 0.65, 0.95],
+          'circle-stroke-opacity': 1,
           'circle-blur': 0.05,
         },
       });
@@ -198,7 +198,8 @@ const MapPositions = ({
           'symbol-sort-key': ['get', 'id'],
         },
         paint: {
-          'icon-opacity': deviceMarkerOpacityExpression,
+          // Device state is shown by the ring without fading the vehicle.
+          'icon-opacity': 1,
           'text-color': theme.palette.text.primary,
           'text-halo-color': theme.palette.background.paper,
           'text-halo-width': 1,
