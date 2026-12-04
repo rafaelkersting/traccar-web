@@ -77,7 +77,7 @@ const GeofencePage = () => {
               <FormControlLabel
                 control={
                   <Checkbox
-                    checked={item.attributes.hide}
+                    checked={Boolean(item.attributes?.hide)}
                     onChange={(e) =>
                       setItem({
                         ...item,
@@ -91,7 +91,7 @@ const GeofencePage = () => {
             </AccordionDetails>
           </Accordion>
           <EditAttributesAccordion
-            attributes={item.attributes}
+            attributes={item.attributes ?? {}}
             setAttributes={(attributes) => setItem({ ...item, attributes })}
             definitions={geofenceAttributes}
           />

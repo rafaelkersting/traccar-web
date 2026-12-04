@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes, useSearchParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import MainPage from './main/MainPage';
 import App from './App';
@@ -355,7 +355,7 @@ const Navigation = () => {
               path="geofence"
               element={
                 <RequireAccess permission="geofence.create">
-                  <GeofencePage />
+                  <Navigate to="/geofences" replace />
                 </RequireAccess>
               }
             />
