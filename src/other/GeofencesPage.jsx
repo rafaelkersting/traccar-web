@@ -4,6 +4,7 @@ import { Divider, Typography, IconButton, Toolbar, Paper } from '@mui/material';
 import Tooltip from '@mui/material/Tooltip';
 import { makeStyles } from 'tss-react/mui';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import { useNavigate } from 'react-router-dom';
 import MapView from '../map/core/MapView';
 import MapCurrentLocation from '../map/MapCurrentLocation';
@@ -61,6 +62,8 @@ const GeofencesPage = () => {
   const access = useAccessPermissions();
 
   const [selectedGeofenceId, setSelectedGeofenceId] = useState();
+  const [circleStage, setCircleStage] = useState(null);
+  const canCreate = access.can('geofence.create');
 
   const handleFile = (event) => {
     const files = Array.from(event.target.files);
@@ -103,7 +106,18 @@ const GeofencesPage = () => {
             <Typography variant="h6" className={classes.title}>
               {t('sharedGeofences')}
             </Typography>
-            {access.can('geofence.create') && (
+            {canCreate && (
+              <Tooltip title={t(circleStage ? 'sharedCancel' : 'geofenceDrawCircle')}>
+                <IconButton
+                  aria-label={t(circleStage ? 'sharedCancel' : 'geofenceDrawCircle')}
+                  aria-pressed={Boolean(circleStage)}
+                  onClick={() => setCircleStage(circleStage ? null : 'center')}
+                >
+                  <RadioButtonUncheckedIcon />
+                </IconButton>
+              </Tooltip>
+            )}
+            {canCreate && (
               <label htmlFor="upload-gpx">
                 <input
                   accept=".gpx"
@@ -120,12 +134,21 @@ const GeofencesPage = () => {
               </label>
             )}
           </Toolbar>
+          {canCreate && circleStage && (
+            <Typography role="status" variant="body2" sx={{ px: 2, pb: 1 }}>
+              {t(circleStage === 'center' ? 'geofenceChooseCenter' : 'geofenceChooseEdge')}
+            </Typography>
+          )}
           <Divider />
           <GeofencesList onGeofenceSelected={setSelectedGeofenceId} />
         </Paper>
         <div className={classes.mapContainer}>
           <MapView>
-            <MapGeofenceEdit selectedGeofenceId={selectedGeofenceId} />
+            <MapGeofenceEdit
+              selectedGeofenceId={selectedGeofenceId}
+              circleActive={canCreate && Boolean(circleStage)}
+              setCircleStage={setCircleStage}
+            />
           </MapView>
           <MapScale />
           <MapCurrentLocation />

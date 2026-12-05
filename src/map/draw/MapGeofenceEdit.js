@@ -1,13 +1,13 @@
 import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 import * as maplibregl from 'maplibre-gl';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import { map } from '../core/MapView';
-import { findFonts, geofenceToFeature, geometryToArea } from '../core/mapUtil';
+import { findFonts, fromMapCoordinates, geofenceToFeature, geometryToArea } from '../core/mapUtil';
 import { errorsActions, geofencesActions } from '../../store';
 import { useCatchCallback } from '../../reactHelper';
 import drawTheme from './theme';
@@ -18,7 +18,7 @@ MapboxDraw.constants.classes.CONTROL_BASE = 'maplibregl-ctrl';
 MapboxDraw.constants.classes.CONTROL_PREFIX = 'maplibregl-ctrl-';
 MapboxDraw.constants.classes.CONTROL_GROUP = 'maplibregl-ctrl-group';
 
-const MapGeofenceEdit = ({ selectedGeofenceId }) => {
+const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -69,11 +69,9 @@ const MapGeofenceEdit = ({ selectedGeofenceId }) => {
     return () => map.removeControl(draw);
   }, [refreshGeofences, draw, theme.direction]);
 
-  useEffect(() => {
-    const listener = async (event) => {
-      const feature = event.features[0];
-      const newItem = { name: t('sharedGeofence'), area: geometryToArea(feature.geometry) };
-      draw.delete(feature.id);
+  const createGeofence = useCallback(
+    async (area) => {
+      const newItem = { name: t('sharedGeofence'), area };
       try {
         const response = await fetchOrThrow('/api/geofences', {
           method: 'POST',
@@ -85,11 +83,51 @@ const MapGeofenceEdit = ({ selectedGeofenceId }) => {
       } catch (error) {
         dispatch(errorsActions.push(error.message));
       }
+    },
+    [dispatch, navigate, t],
+  );
+
+  useEffect(() => {
+    const listener = (event) => {
+      const feature = event.features[0];
+      draw.delete(feature.id);
+      createGeofence(geometryToArea(feature.geometry));
     };
 
     map.on('draw.create', listener);
     return () => map.off('draw.create', listener);
-  }, [dispatch, navigate, draw, t]);
+  }, [createGeofence, draw]);
+
+  useEffect(() => {
+    if (!circleActive) return undefined;
+
+    draw.changeMode('simple_select', { featureIds: [] });
+    const canvas = map.getCanvas();
+    const previousCursor = canvas.style.cursor;
+    canvas.style.cursor = 'crosshair';
+    let center;
+    let submitted = false;
+    const listener = ({ lngLat }) => {
+      if (submitted) return;
+      const point = new maplibregl.LngLat(...fromMapCoordinates(lngLat.lng, lngLat.lat)).wrap();
+      if (!center) {
+        center = point;
+        setCircleStage('radius');
+        return;
+      }
+      const radius = Math.round(center.distanceTo(point));
+      if (radius < 1) return;
+
+      submitted = true;
+      setCircleStage(null);
+      createGeofence(`CIRCLE (${center.lat} ${center.lng}, ${radius})`);
+    };
+    map.on('click', listener);
+    return () => {
+      map.off('click', listener);
+      canvas.style.cursor = previousCursor;
+    };
+  }, [circleActive, createGeofence, draw, setCircleStage]);
 
   useEffect(() => {
     const listener = async (event) => {
