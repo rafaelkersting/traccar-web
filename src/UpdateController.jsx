@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Snackbar, IconButton } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useSelector } from 'react-redux';
@@ -9,46 +10,42 @@ const UpdateController = () => {
   const t = useTranslation();
 
   const swUpdateInterval = useSelector(
-    (state) => state.session.server.attributes.serviceWorkerUpdateInterval || 3600000,
+    (state) => state.session.server?.attributes?.serviceWorkerUpdateInterval ?? 3600000,
   );
+  const [registration, setRegistration] = useState();
 
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW({
-    onRegisteredSW(swUrl, swRegistration) {
-      if (swUpdateInterval > 0 && swRegistration) {
-        setInterval(async () => {
-          if (!(!swRegistration.installing && navigator)) {
-            return;
-          }
-
-          if ('connection' in navigator && !navigator.onLine) {
-            return;
-          }
-
-          const newSW = await fetch(swUrl, {
-            cache: 'no-store',
-            headers: {
-              cache: 'no-store',
-              'cache-control': 'no-cache',
-            },
-          });
-
-          if (newSW?.status === 200) {
-            await swRegistration.update();
-          }
-        }, swUpdateInterval);
-      }
+    onRegisteredSW(_url, worker) {
+      setRegistration(worker);
     },
   });
+
+  useEffect(() => {
+    if (!registration || !(swUpdateInterval > 0)) {
+      return undefined;
+    }
+    const interval = setInterval(() => {
+      if (!registration.installing && navigator.onLine) {
+        // The next scheduled check can recover from an offline or transient failure.
+        registration.update().catch(() => {});
+      }
+    }, swUpdateInterval);
+    return () => clearInterval(interval);
+  }, [registration, swUpdateInterval]);
 
   return (
     <Snackbar
       open={needRefresh}
       message={t('settingsUpdateAvailable')}
       action={
-        <IconButton color="inherit" onClick={() => updateServiceWorker(true)}>
+        <IconButton
+          color="inherit"
+          aria-label={t('settingsUpdateAvailable')}
+          onClick={() => updateServiceWorker(true)}
+        >
           <RefreshIcon />
         </IconButton>
       }
