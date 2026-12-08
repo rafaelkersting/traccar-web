@@ -17,12 +17,15 @@ import useGeofenceAttributes from '../common/attributes/useGeofenceAttributes';
 import SettingsMenu from './components/SettingsMenu';
 import SelectField from '../common/components/SelectField';
 import { geofencesActions } from '../store';
+import LinkField from '../common/components/LinkField';
+import useAccessPermissions from '../common/util/useAccessPermissions';
 import useSettingsStyles from './common/useSettingsStyles';
 
 const GeofencePage = () => {
   const { classes } = useSettingsStyles();
   const dispatch = useDispatch();
   const t = useTranslation();
+  const access = useAccessPermissions();
 
   const geofenceAttributes = useGeofenceAttributes(t);
 
@@ -90,6 +93,26 @@ const GeofencePage = () => {
               />
             </AccordionDetails>
           </Accordion>
+          {item.id && access.can('geofence.edit') && access.can('device.view') && (
+            <Accordion slotProps={{ transition: { unmountOnExit: true } }}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <Typography variant="subtitle1">{t('sharedConnections')}</Typography>
+              </AccordionSummary>
+              <AccordionDetails className={classes.details}>
+                <LinkField
+                  key={item.id}
+                  endpointAll="/api/devices?excludeAttributes=true"
+                  endpointLinked={`/api/geofences/${item.id}/devices`}
+                  baseId={item.id}
+                  keyBase="geofenceId"
+                  keyLink="deviceId"
+                  label={t('deviceTitle')}
+                  selectAll
+                  reverse
+                />
+              </AccordionDetails>
+            </Accordion>
+          )}
           <EditAttributesAccordion
             attributes={item.attributes ?? {}}
             setAttributes={(attributes) => setItem({ ...item, attributes })}

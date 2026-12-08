@@ -86,6 +86,7 @@
     "sharedPreferences": "Preferences",
     "sharedPermissions": "Permissions",
     "sharedConnections": "Connections",
+    "sharedSelectAll": "Select all",
     "sharedExtra": "Extra",
     "sharedPrimary": "Primary",
     "sharedSecondary": "Secondary",
