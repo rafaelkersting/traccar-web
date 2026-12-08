@@ -39,6 +39,7 @@ const UpdateController = () => {
   return (
     <Snackbar
       open={needRefresh}
+      anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       message={t('settingsUpdateAvailable')}
       action={
         <IconButton
