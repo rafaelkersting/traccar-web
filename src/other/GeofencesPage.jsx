@@ -148,6 +148,9 @@ const GeofencesPage = () => {
               selectedGeofenceId={selectedGeofenceId}
               circleActive={canCreate && Boolean(circleStage)}
               setCircleStage={setCircleStage}
+              canCreate={canCreate}
+              canEdit={access.can('geofence.edit')}
+              canDelete={access.can('geofence.delete')}
             />
           </MapView>
           <MapScale />

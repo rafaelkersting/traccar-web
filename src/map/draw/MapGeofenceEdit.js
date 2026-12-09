@@ -18,7 +18,31 @@ MapboxDraw.constants.classes.CONTROL_BASE = 'maplibregl-ctrl';
 MapboxDraw.constants.classes.CONTROL_PREFIX = 'maplibregl-ctrl-';
 MapboxDraw.constants.classes.CONTROL_GROUP = 'maplibregl-ctrl-group';
 
-const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) => {
+const selectionWithoutGeometryEditing = {
+  ...MapboxDraw.modes.simple_select,
+  startOnActiveFeature() {},
+  clickOnVertex() {},
+  clickOnFeature(state, event) {
+    const selected = this.isSelected(event.featureTarget.properties.id);
+    if (!selected || event.originalEvent.shiftKey) {
+      MapboxDraw.modes.simple_select.clickOnFeature.call(this, state, event);
+    }
+  },
+  toDisplayFeatures(state, geojson, display) {
+    MapboxDraw.modes.simple_select.toDisplayFeatures.call(this, state, geojson, (feature) => {
+      if (feature === geojson) display(feature);
+    });
+  },
+};
+
+const MapGeofenceEdit = ({
+  selectedGeofenceId,
+  circleActive,
+  setCircleStage,
+  canCreate,
+  canEdit,
+  canDelete,
+}) => {
   const theme = useTheme();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -29,10 +53,13 @@ const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) =
       new MapboxDraw({
         displayControlsDefault: false,
         controls: {
-          polygon: true,
-          line_string: true,
-          trash: true,
+          polygon: canCreate,
+          line_string: canCreate,
+          trash: canDelete,
         },
+        modes: canEdit
+          ? MapboxDraw.modes
+          : { ...MapboxDraw.modes, simple_select: selectionWithoutGeometryEditing },
         userProperties: true,
         styles: [
           ...drawTheme,
@@ -52,7 +79,7 @@ const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) =
           },
         ],
       }),
-    [],
+    [canCreate, canEdit, canDelete],
   );
 
   const geofences = useSelector((state) => state.geofences.items);
@@ -88,6 +115,8 @@ const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) =
   );
 
   useEffect(() => {
+    if (!canCreate) return undefined;
+
     const listener = (event) => {
       const feature = event.features[0];
       draw.delete(feature.id);
@@ -96,7 +125,7 @@ const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) =
 
     map.on('draw.create', listener);
     return () => map.off('draw.create', listener);
-  }, [createGeofence, draw]);
+  }, [canCreate, createGeofence, draw]);
 
   useEffect(() => {
     if (!circleActive) return undefined;
@@ -130,6 +159,8 @@ const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) =
   }, [circleActive, createGeofence, draw, setCircleStage]);
 
   useEffect(() => {
+    if (!canDelete) return undefined;
+
     const listener = async (event) => {
       const feature = event.features[0];
       try {
@@ -142,9 +173,11 @@ const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) =
 
     map.on('draw.delete', listener);
     return () => map.off('draw.delete', listener);
-  }, [dispatch, refreshGeofences]);
+  }, [canDelete, dispatch, refreshGeofences]);
 
   useEffect(() => {
+    if (!canEdit) return undefined;
+
     const listener = async (event) => {
       const feature = event.features[0];
       const item = Object.values(geofences).find((i) => i.id === feature.id);
@@ -165,7 +198,7 @@ const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) =
 
     map.on('draw.update', listener);
     return () => map.off('draw.update', listener);
-  }, [dispatch, geofences, refreshGeofences]);
+  }, [canEdit, dispatch, geofences, refreshGeofences]);
 
   useEffect(() => {
     draw.deleteAll();
@@ -175,8 +208,8 @@ const MapGeofenceEdit = ({ selectedGeofenceId, circleActive, setCircleStage }) =
   }, [geofences, draw, theme]);
 
   useEffect(() => {
-    if (selectedGeofenceId) {
-      const feature = draw.get(selectedGeofenceId);
+    const feature = selectedGeofenceId && draw.get(selectedGeofenceId);
+    if (feature) {
       let { coordinates } = feature.geometry;
       if (Array.isArray(coordinates[0][0])) {
         [coordinates] = coordinates;
