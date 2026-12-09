@@ -7,7 +7,13 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import { map } from '../core/MapView';
-import { findFonts, fromMapCoordinates, geofenceToFeature, geometryToArea } from '../core/mapUtil';
+import {
+  editCircleArea,
+  findFonts,
+  fromMapCoordinates,
+  geofenceToFeature,
+  geometryToArea,
+} from '../core/mapUtil';
 import { errorsActions, geofencesActions } from '../../store';
 import { useCatchCallback } from '../../reactHelper';
 import drawTheme from './theme';
@@ -182,7 +188,19 @@ const MapGeofenceEdit = ({
       const feature = event.features[0];
       const item = Object.values(geofences).find((i) => i.id === feature.id);
       if (item) {
-        const updatedItem = { ...item, area: geometryToArea(feature.geometry) };
+        const area = item.area.startsWith('CIRCLE')
+          ? editCircleArea(
+              item.area,
+              geofenceToFeature(theme, item).geometry,
+              feature.geometry,
+              event.action,
+            )
+          : geometryToArea(feature.geometry);
+        if (area === item.area) {
+          refreshGeofences();
+          return;
+        }
+        const updatedItem = { ...item, area };
         try {
           await fetchOrThrow(`/api/geofences/${feature.id}`, {
             method: 'PUT',
@@ -198,7 +216,7 @@ const MapGeofenceEdit = ({
 
     map.on('draw.update', listener);
     return () => map.off('draw.update', listener);
-  }, [canEdit, dispatch, geofences, refreshGeofences]);
+  }, [canEdit, dispatch, geofences, refreshGeofences, theme]);
 
   useEffect(() => {
     draw.deleteAll();

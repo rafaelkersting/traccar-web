@@ -1,6 +1,7 @@
 import { parse, stringify } from 'wellknown';
 import turfCircle from '@turf/circle';
 import gcoord from 'gcoord';
+import { LngLat } from 'maplibre-gl';
 import { map } from './MapView';
 import { calculateContainedSize, getImageContentBounds } from '../../common/util/imageContent';
 import { mapMarkerVisualSizes } from './deviceMarker';
@@ -160,19 +161,49 @@ export const reverseCoordinates = (it) => {
   };
 };
 
+const circleParameters = (area) =>
+  area
+    .replace(/CIRCLE|\(|\)|,/g, ' ')
+    .trim()
+    .split(/ +/)
+    .map(Number);
+
+export const editCircleArea = (area, previous, current, action) => {
+  const [latitude, longitude, radius] = circleParameters(area);
+  const originalRing = previous.coordinates[0];
+  const updatedRing = current.coordinates[0];
+  if (originalRing.length !== updatedRing.length) return area;
+
+  if (action === 'move') {
+    const [mapLongitude, mapLatitude] = toMapCoordinates(longitude, latitude);
+    const [oldLongitude, oldLatitude] = originalRing[0];
+    const [newLongitude, newLatitude] = updatedRing[0];
+    const [centerLongitude, centerLatitude] = fromMapCoordinates(
+      mapLongitude + newLongitude - oldLongitude,
+      mapLatitude + newLatitude - oldLatitude,
+    );
+    if (Math.abs(centerLatitude) > 90) return area;
+    const center = new LngLat(centerLongitude, centerLatitude).wrap();
+    return `CIRCLE (${center.lat} ${center.lng}, ${radius})`;
+  }
+
+  const changed = updatedRing
+    .slice(0, -1)
+    .filter(
+      ([lon, lat], index) => lon !== originalRing[index][0] || lat !== originalRing[index][1],
+    );
+  if (changed.length !== 1) return area;
+  const edge = new LngLat(...fromMapCoordinates(...changed[0]));
+  const resized = Math.round(new LngLat(longitude, latitude).distanceTo(edge));
+  return resized > 0 ? `CIRCLE (${latitude} ${longitude}, ${resized})` : area;
+};
+
 export const geofenceToFeature = (theme, item) => {
   let geometry;
   if (item.area.indexOf('CIRCLE') > -1) {
-    const coordinates = item.area
-      .replace(/CIRCLE|\(|\)|,/g, ' ')
-      .trim()
-      .split(/ +/);
+    const [latitude, longitude, radius] = circleParameters(item.area);
     const options = { steps: 32, units: 'meters' };
-    const polygon = turfCircle(
-      toMapCoordinates(Number(coordinates[1]), Number(coordinates[0])),
-      Number(coordinates[2]),
-      options,
-    );
+    const polygon = turfCircle(toMapCoordinates(longitude, latitude), radius, options);
     geometry = polygon.geometry;
   } else {
     geometry = reverseCoordinates(parse(item.area));
