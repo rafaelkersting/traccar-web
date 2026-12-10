@@ -13,6 +13,7 @@ const UpdateController = () => {
     (state) => state.session.server?.attributes?.serviceWorkerUpdateInterval ?? 3600000,
   );
   const [registration, setRegistration] = useState();
+  const [waitingWorker, setWaitingWorker] = useState(null);
 
   const {
     needRefresh: [needRefresh],
@@ -22,6 +23,25 @@ const UpdateController = () => {
       setRegistration(worker);
     },
   });
+
+  useEffect(() => {
+    if (!registration) return undefined;
+
+    let installing;
+    const checkWaiting = () => setWaitingWorker(registration.waiting);
+    const trackInstallation = () => {
+      installing?.removeEventListener('statechange', checkWaiting);
+      installing = registration.installing;
+      installing?.addEventListener('statechange', checkWaiting);
+      checkWaiting();
+    };
+    registration.addEventListener('updatefound', trackInstallation);
+    trackInstallation();
+    return () => {
+      registration.removeEventListener('updatefound', trackInstallation);
+      installing?.removeEventListener('statechange', checkWaiting);
+    };
+  }, [registration]);
 
   useEffect(() => {
     if (!registration || !(swUpdateInterval > 0)) {
@@ -36,17 +56,24 @@ const UpdateController = () => {
     return () => clearInterval(interval);
   }, [registration, swUpdateInterval]);
 
+  const applyUpdate = () => {
+    if (needRefresh) {
+      updateServiceWorker(true);
+    } else if (registration?.waiting) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), {
+        once: true,
+      });
+      registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    }
+  };
+
   return (
     <Snackbar
-      open={needRefresh}
+      open={needRefresh || Boolean(waitingWorker)}
       anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       message={t('settingsUpdateAvailable')}
       action={
-        <IconButton
-          color="inherit"
-          aria-label={t('settingsUpdateAvailable')}
-          onClick={() => updateServiceWorker(true)}
-        >
+        <IconButton color="inherit" aria-label={t('settingsUpdateAvailable')} onClick={applyUpdate}>
           <RefreshIcon />
         </IconButton>
       }
