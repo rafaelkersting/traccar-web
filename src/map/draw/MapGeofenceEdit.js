@@ -41,6 +41,21 @@ const selectionWithoutGeometryEditing = {
   },
 };
 
+const circleDrawingMode = {
+  onSetup({ onPoint }) {
+    return { onPoint };
+  },
+  onClick({ onPoint }, { lngLat }) {
+    onPoint(lngLat);
+  },
+  onTap({ onPoint }, { lngLat }) {
+    onPoint(lngLat);
+  },
+  toDisplayFeatures(_state, feature, display) {
+    display(feature);
+  },
+};
+
 const MapGeofenceEdit = ({
   selectedGeofenceId,
   circleActive,
@@ -63,9 +78,11 @@ const MapGeofenceEdit = ({
           line_string: canCreate,
           trash: canDelete,
         },
-        modes: canEdit
-          ? MapboxDraw.modes
-          : { ...MapboxDraw.modes, simple_select: selectionWithoutGeometryEditing },
+        modes: {
+          ...MapboxDraw.modes,
+          simple_select: canEdit ? MapboxDraw.modes.simple_select : selectionWithoutGeometryEditing,
+          draw_circle: circleDrawingMode,
+        },
         userProperties: true,
         styles: [
           ...drawTheme,
@@ -136,13 +153,12 @@ const MapGeofenceEdit = ({
   useEffect(() => {
     if (!circleActive) return undefined;
 
-    draw.changeMode('simple_select', { featureIds: [] });
     const canvas = map.getCanvas();
     const previousCursor = canvas.style.cursor;
     canvas.style.cursor = 'crosshair';
     let center;
     let submitted = false;
-    const listener = ({ lngLat }) => {
+    const onPoint = (lngLat) => {
       if (submitted) return;
       const point = new maplibregl.LngLat(...fromMapCoordinates(lngLat.lng, lngLat.lat)).wrap();
       if (!center) {
@@ -157,9 +173,9 @@ const MapGeofenceEdit = ({
       setCircleStage(null);
       createGeofence(`CIRCLE (${center.lat} ${center.lng}, ${radius})`);
     };
-    map.on('click', listener);
+    draw.changeMode('draw_circle', { onPoint });
     return () => {
-      map.off('click', listener);
+      if (draw.getMode() === 'draw_circle') draw.changeMode('simple_select', { featureIds: [] });
       canvas.style.cursor = previousCursor;
     };
   }, [circleActive, createGeofence, draw, setCircleStage]);
