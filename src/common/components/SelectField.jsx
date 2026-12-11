@@ -23,6 +23,7 @@ const useStyles = makeStyles()(() => ({
 
 const SelectField = ({
   label,
+  disabled,
   fullWidth,
   multiple,
   value = null,
@@ -73,6 +74,7 @@ const SelectField = ({
     return (
       <Autocomplete
         size={singleLine ? 'small' : 'medium'}
+        disabled={disabled}
         multiple={multiple}
         className={multiple && singleLine ? classes.autocompleteMultiple : undefined}
         options={items}
