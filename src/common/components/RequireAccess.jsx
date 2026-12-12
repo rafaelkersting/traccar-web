@@ -1,8 +1,10 @@
 import { Alert, Container } from '@mui/material';
 import Loader from './Loader';
+import { useAdministrator } from '../util/permissions';
 import useAccessPermissions from '../util/useAccessPermissions';
 
-const RequireAccess = ({ permission, children }) => {
+const RequireAccess = ({ permission, administratorOnly = false, children }) => {
+  const administrator = useAdministrator();
   const access = useAccessPermissions();
   const required = Array.isArray(permission) ? permission : [permission];
 
@@ -16,7 +18,7 @@ const RequireAccess = ({ permission, children }) => {
       </Container>
     );
   }
-  if (!required.some((item) => access.can(item))) {
+  if ((administratorOnly && !administrator) || !required.some((item) => access.can(item))) {
     return (
       <Container maxWidth="sm" sx={{ py: 4 }}>
         <Alert severity="warning">Você não possui permissão para acessar este módulo.</Alert>

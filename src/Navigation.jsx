@@ -466,7 +466,7 @@ const Navigation = () => {
             <Route
               path="access-profiles"
               element={
-                <RequireAccess permission="access-profile.view">
+                <RequireAccess permission="access-profile.view" administratorOnly>
                   <AccessProfilesPage />
                 </RequireAccess>
               }
