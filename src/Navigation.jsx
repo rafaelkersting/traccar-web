@@ -258,7 +258,7 @@ const Navigation = () => {
             <Route
               path="attribute/:id"
               element={
-                <RequireAccess permission="attribute.edit">
+                <RequireAccess permission="attribute.edit" administratorOnly>
                   <ComputedAttributePage />
                 </RequireAccess>
               }
@@ -266,7 +266,7 @@ const Navigation = () => {
             <Route
               path="attribute"
               element={
-                <RequireAccess permission="attribute.create">
+                <RequireAccess permission="attribute.create" administratorOnly>
                   <ComputedAttributePage />
                 </RequireAccess>
               }
