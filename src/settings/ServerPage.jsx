@@ -34,6 +34,7 @@ import { map } from '../map/core/MapView';
 import useSettingsStyles from './common/useSettingsStyles';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 import useAccessPermissions from '../common/util/useAccessPermissions';
+import { useAdministrator } from '../common/util/permissions';
 
 const ServerPage = () => {
   const { classes } = useSettingsStyles();
@@ -41,7 +42,8 @@ const ServerPage = () => {
   const dispatch = useDispatch();
   const t = useTranslation();
   const access = useAccessPermissions();
-  const canManage = access.can('server.manage');
+  const administrator = useAdministrator();
+  const canManage = administrator && access.can('server.manage');
 
   const mapStyles = useMapStyles();
   const commonUserAttributes = useCommonUserAttributes(t);
@@ -52,7 +54,7 @@ const ServerPage = () => {
   const [item, setItem] = useState({ ...original });
 
   const handleFileChange = useCatch(async (newFile) => {
-    if (newFile) {
+    if (canManage && newFile) {
       await fetchOrThrow(`/api/server/file/${newFile.name}`, {
         method: 'POST',
         body: newFile,
@@ -61,6 +63,7 @@ const ServerPage = () => {
   });
 
   const handleSave = useCatch(async () => {
+    if (!canManage) return;
     const response = await fetchOrThrow('/api/server', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -75,8 +78,7 @@ const ServerPage = () => {
       <Container maxWidth="xs" className={classes.container}>
         {!canManage && (
           <Typography color="textSecondary" sx={{ mb: 2 }}>
-            Visualização permitida. A administração do servidor está bloqueada pelo Perfil de
-            Acesso.
+            Somente administradores com permissão podem alterar as configurações do servidor.
           </Typography>
         )}
         {item && (
