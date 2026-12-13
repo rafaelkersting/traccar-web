@@ -31,6 +31,10 @@ const { reducer, actions } = createSlice({
     updateLogs(state, action) {
       state.logs.push(...action.payload);
     },
+    clearPositions(state) {
+      state.positions = {};
+      state.history = {};
+    },
     updatePositions(state, action) {
       const liveRoutes =
         state.user.attributes.mapLiveRoutes || state.server.attributes.mapLiveRoutes || 'none';

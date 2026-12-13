@@ -8,6 +8,7 @@ import { snackBarDurationLongMs } from './common/util/duration';
 import alarm from './resources/alarm.mp3';
 import { eventsActions } from './store/events';
 import useFeatures from './common/util/useFeatures';
+import useAccessPermissions from './common/util/useAccessPermissions';
 import { useAttributePreference } from './common/util/preferences';
 import {
   handleNativeNotificationListeners,
@@ -31,10 +32,54 @@ const SocketController = () => {
   const navigate = useNavigate();
 
   const authenticated = useSelector((state) => Boolean(state.session.user));
+  const userId = useSelector((state) => state.session.user?.id);
   const includeLogs = useSelector((state) => state.session.includeLogs);
+  const access = useAccessPermissions();
+  const mapDevicesAllowed = access.loaded ? access.can('map.devices') : undefined;
+  const [positionAccess, setPositionAccess] = useState(null);
+  const currentPositionAccess = positionAccess?.userId === userId ? positionAccess : null;
 
   const socketRef = useRef();
   const reconnectTimeoutRef = useRef();
+  const liveMapAccessRef = useRef();
+  useEffect(() => {
+    if (!userId) {
+      setPositionAccess(null);
+    } else if (mapDevicesAllowed !== undefined) {
+      setPositionAccess((previous) =>
+        previous?.userId === userId && previous.allowed === mapDevicesAllowed
+          ? previous
+          : { userId, allowed: mapDevicesAllowed },
+      );
+    }
+  }, [mapDevicesAllowed, userId]);
+
+  useAsyncTask(
+    async ({ signal }) => {
+      const previous = liveMapAccessRef.current;
+      liveMapAccessRef.current = currentPositionAccess;
+      if (
+        currentPositionAccess?.allowed === false ||
+        (previous && previous.userId !== currentPositionAccess?.userId)
+      ) {
+        dispatch(sessionActions.clearPositions());
+      }
+      if (
+        currentPositionAccess?.allowed &&
+        previous?.userId === currentPositionAccess.userId &&
+        !previous.allowed
+      ) {
+        const response = await fetch('/api/positions', { signal });
+        if (response.ok) {
+          const positions = await response.json();
+          if (!signal.aborted && liveMapAccessRef.current === currentPositionAccess) {
+            dispatch(sessionActions.updatePositions(positions));
+          }
+        }
+      }
+    },
+    [currentPositionAccess, dispatch],
+  );
 
   const clearReconnectTimeout = useCallback(() => {
     if (reconnectTimeoutRef.current) {
@@ -104,8 +149,11 @@ const SocketController = () => {
         }
         const positionsResponse = await fetch('/api/positions');
         if (socketRef.current !== socket) return;
-        if (positionsResponse.ok) {
-          dispatch(sessionActions.updatePositions(await positionsResponse.json()));
+        if (positionsResponse.ok && liveMapAccessRef.current?.allowed !== false) {
+          const positions = await positionsResponse.json();
+          if (socketRef.current === socket && liveMapAccessRef.current?.allowed !== false) {
+            dispatch(sessionActions.updatePositions(positions));
+          }
         }
         if (devicesResponse.status === 401 || positionsResponse.status === 401) {
           navigate('/login');
@@ -126,7 +174,7 @@ const SocketController = () => {
       if (data.devices) {
         dispatch(devicesActions.update(data.devices));
       }
-      if (data.positions) {
+      if (data.positions && liveMapAccessRef.current?.allowed !== false) {
         dispatch(sessionActions.updatePositions(data.positions));
       }
       if (data.events) {
