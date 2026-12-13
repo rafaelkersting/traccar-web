@@ -37,6 +37,7 @@ import useMapOverlays from '../map/overlay/useMapOverlays';
 import { useCatch } from '../reactHelper';
 import { sessionActions } from '../store';
 import { useAdministrator, useRestriction } from '../common/util/permissions';
+import useAccessPermissions from '../common/util/useAccessPermissions';
 import useSettingsStyles from './common/useSettingsStyles';
 import fetchOrThrow from '../common/util/fetchOrThrow';
 import SystemThemeSelector from './components/SystemThemeSelector';
@@ -66,6 +67,8 @@ const PreferencesPage = () => {
 
   const admin = useAdministrator();
   const readonly = useRestriction('readonly');
+  const access = useAccessPermissions();
+  const canSave = !readonly && access.can('preference.edit');
 
   const user = useSelector((state) => state.session.user);
   const [attributes, setAttributes] = useState(user.attributes);
@@ -107,6 +110,7 @@ const PreferencesPage = () => {
   }));
 
   const handleSave = useCatch(async () => {
+    if (!canSave) return;
     const response = await fetchOrThrow(`/api/users/${user.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -468,7 +472,13 @@ const PreferencesPage = () => {
               <Button type="button" color="primary" variant="outlined" onClick={handleCancel}>
                 {t('sharedCancel')}
               </Button>
-              <Button type="button" color="primary" variant="contained" onClick={handleSave}>
+              <Button
+                type="button"
+                color="primary"
+                variant="contained"
+                disabled={!canSave}
+                onClick={handleSave}
+              >
                 {t('sharedSave')}
               </Button>
             </div>
