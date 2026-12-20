@@ -29,8 +29,10 @@ import SettingsMenu from './components/SettingsMenu';
 import { useAsyncTask, useCatch } from '../reactHelper';
 import useSettingsStyles from './common/useSettingsStyles';
 import fetchOrThrow from '../common/util/fetchOrThrow';
+import useAccessPermissions from '../common/util/useAccessPermissions';
 import { useRestriction } from '../common/util/permissions';
 import {
+  canSendCommand,
   getCommandResultMessage,
   getCriticalCommandSafety,
   groupQuickCommands,
@@ -38,12 +40,25 @@ import {
 } from './commandCatalog';
 
 const CommandDevicePage = () => {
+  const access = useAccessPermissions();
+  const { id } = useParams();
+  if (!access.can('command.send')) return null;
+  const scope = [
+    id,
+    access.can('command.view'),
+    access.can('command.lock'),
+    access.can('command.unlock'),
+  ].join(':');
+  return <DeviceCommands key={scope} id={id} access={access} />;
+};
+
+const DeviceCommands = ({ id, access }) => {
   const navigate = useNavigate();
   const { classes } = useSettingsStyles();
   const t = useTranslation();
   const limitCommands = useRestriction('limitCommands');
 
-  const { id } = useParams();
+  const canView = access.can('command.view');
 
   const [savedId, setSavedId] = useState(0);
   const [item, setItem] = useState({});
@@ -57,13 +72,20 @@ const CommandDevicePage = () => {
 
   useAsyncTask(
     async ({ signal }) => {
+      if (!canView) return;
       const response = await fetchOrThrow(`/api/commands/send?deviceId=${id}`, { signal });
       setQuickCommands(await response.json());
     },
-    [id],
+    [id, canView],
   );
 
   const sendCommand = useCatch(async (command, confirmed = false) => {
+    if (!canSendCommand(access, command?.type)) return;
+    if (
+      isCriticalCommand(command) &&
+      (!confirmed || getCriticalCommandSafety(command, position).blocked)
+    )
+      return;
     const query = confirmed ? '?confirmed=true' : '';
     const response = await fetchOrThrow(`/api/commands/send${query}`, {
       method: 'POST',
@@ -82,30 +104,8 @@ const CommandDevicePage = () => {
     }
   };
 
-  const handleSend = useCatch(async () => {
-    let command;
-    if (savedId) {
-      const response = await fetchOrThrow(`/api/commands/${savedId}`);
-      command = await response.json();
-      if (isCriticalCommand(command)) {
-        setCriticalCommand(command);
-        return;
-      }
-    } else {
-      command = item;
-    }
-
-    command.deviceId = parseInt(id, 10);
-
-    const response = await fetchOrThrow('/api/commands/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(command),
-    });
-    setMessage({ severity: 'success', text: getCommandResultMessage(response.status) });
-  });
-
-  const validate = () => savedId || (item && item.type);
+  const available = quickCommands.filter((command) => canSendCommand(access, command.type));
+  const selected = savedId ? available.find((command) => command.id === savedId) : item;
 
   return (
     <PageLayout menu={<SettingsMenu />} breadcrumbs={['settingsTitle', 'deviceCommand']}>
@@ -115,8 +115,8 @@ const CommandDevicePage = () => {
             <Typography variant="subtitle1">Comandos rápidos</Typography>
           </AccordionSummary>
           <AccordionDetails>
-            {quickCommands.length ? (
-              groupQuickCommands(quickCommands).map((category) => (
+            {available.length ? (
+              groupQuickCommands(available).map((category) => (
                 <Box key={category.id} sx={{ mb: 2 }}>
                   <Typography variant="overline" color="text.secondary">
                     {category.title}
@@ -183,6 +183,8 @@ const CommandDevicePage = () => {
                 item={item}
                 setItem={setItem}
                 includeSaved
+                savedCommands={quickCommands}
+                allowType={(type) => canSendCommand(access, type)}
                 savedId={savedId}
                 setSavedId={setSavedId}
               />
@@ -198,8 +200,8 @@ const CommandDevicePage = () => {
               type="button"
               color="primary"
               variant="contained"
-              onClick={handleSend}
-              disabled={!validate()}
+              onClick={() => handleQuickCommand(selected)}
+              disabled={!canSendCommand(access, selected?.type)}
             >
               {t('commandSend')}
             </Button>

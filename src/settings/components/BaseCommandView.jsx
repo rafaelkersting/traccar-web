@@ -13,6 +13,8 @@ const BaseCommandView = ({
   item,
   setItem,
   includeSaved = false,
+  savedCommands,
+  allowType,
   savedId,
   setSavedId,
 }) => {
@@ -29,11 +31,11 @@ const BaseCommandView = ({
   useAsyncTask(
     async ({ signal }) => {
       if (includeSaved) {
-        const savedResponse = await fetchOrThrow(`/api/commands/send?deviceId=${deviceId}`, {
-          signal,
-        });
-        const saved = await savedResponse.json();
-        let combined = saved.map((it) => ({ ...it, optionType: 'saved', key: `saved-${it.id}` }));
+        let combined = savedCommands.map((it) => ({
+          ...it,
+          optionType: 'saved',
+          key: `saved-${it.id}`,
+        }));
         if (!limitCommands) {
           const typesResponse = await fetchOrThrow(
             `/api/commands/types?${new URLSearchParams({ deviceId }).toString()}`,
@@ -51,7 +53,7 @@ const BaseCommandView = ({
         setOptions(types.map((it) => ({ ...it, optionType: 'type', key: `type-${it.type}` })));
       }
     },
-    [deviceId, includeSaved, limitCommands],
+    [deviceId, includeSaved, limitCommands, savedCommands],
   );
 
   useEffect(() => {
@@ -90,7 +92,7 @@ const BaseCommandView = ({
     <>
       <Autocomplete
         size="small"
-        options={options}
+        options={allowType ? options.filter((option) => allowType(option.type)) : options}
         groupBy={
           includeSaved
             ? (option) =>

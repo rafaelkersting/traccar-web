@@ -66,7 +66,17 @@ export const commandCategories = [
 export const isSystemCommand = (command) =>
   Boolean(command?.attributes?.[systemCommandKeys.system]);
 
+export const canSendCommand = (access, type) =>
+  Boolean(
+    type &&
+    access.can('command.send') &&
+    (type !== 'engineStop' || access.can('command.lock')) &&
+    (type !== 'engineResume' || access.can('command.unlock')),
+  );
+
 export const isCriticalCommand = (command) =>
+  command?.type === 'engineStop' ||
+  command?.type === 'engineResume' ||
   Boolean(command?.attributes?.[systemCommandKeys.critical]);
 
 export const getCommandCategory = (command) =>

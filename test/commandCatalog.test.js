@@ -1,13 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  canSendCommand,
   getCommandResultMessage,
   getCriticalCommandSafety,
   getEligibleCatalogUsers,
   groupQuickCommands,
+  isCriticalCommand,
   isSystemCommand,
   parseCatalogIds,
 } from '../src/settings/commandCatalog.js';
+
+test('exige envio e a ação específica mesmo sem metadados do comando', () => {
+  const access = (...keys) => ({ can: (key) => keys.includes(key) });
+  for (const [type, key, other] of [
+    ['engineStop', 'command.lock', 'command.unlock'],
+    ['engineResume', 'command.unlock', 'command.lock'],
+  ]) {
+    assert.equal(isCriticalCommand({ type }), true);
+    assert.equal(canSendCommand(access(key), type), false);
+    assert.equal(canSendCommand(access('command.send', other), type), false);
+    assert.equal(canSendCommand(access('command.send', key), type), true);
+  }
+  assert.equal(canSendCommand(access('command.send'), 'getVersion'), true);
+  assert.equal(canSendCommand(access('command.send'), undefined), false);
+  assert.equal(getCriticalCommandSafety({ type: 'engineStop' }, { speed: 5 }).blocked, true);
+});
 
 const command = (type, category, order = 0, critical = false) => ({
   type,

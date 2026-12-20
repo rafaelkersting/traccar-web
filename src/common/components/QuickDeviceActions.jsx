@@ -27,7 +27,11 @@ import EditIcon from '@mui/icons-material/Edit';
 import { useTheme } from '@mui/material/styles';
 import { devicesActions } from '../../store';
 import fetchOrThrow from '../util/fetchOrThrow';
-import { getCommandResultMessage, getCriticalCommandSafety } from '../../settings/commandCatalog';
+import {
+  canSendCommand,
+  getCommandResultMessage,
+  getCriticalCommandSafety,
+} from '../../settings/commandCatalog';
 import useAccessPermissions from '../util/useAccessPermissions';
 
 const commandUnavailable =
@@ -58,7 +62,26 @@ const ActionButton = ({ title, disabled, onClick, children }) => (
   </Tooltip>
 );
 
-const QuickDeviceActions = ({
+const QuickDeviceActions = (props) => {
+  const access = useAccessPermissions();
+  const canLock = access.can('command.view') && canSendCommand(access, 'engineStop');
+  const canUnlock = access.can('command.view') && canSendCommand(access, 'engineResume');
+  // Drop pending confirmations and cached commands when the target or authority changes.
+  return (
+    <DeviceActions
+      key={`${props.device?.id}:${canLock}:${canUnlock}`}
+      {...props}
+      access={access}
+      canLock={canLock}
+      canUnlock={canUnlock}
+    />
+  );
+};
+
+const DeviceActions = ({
+  access,
+  canLock,
+  canUnlock,
   device,
   position,
   expanded = false,
@@ -69,7 +92,6 @@ const QuickDeviceActions = ({
   const navigate = useNavigate();
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const access = useAccessPermissions();
   const [commands, setCommands] = useState([]);
   const [criticalCommand, setCriticalCommand] = useState(null);
   const [anchorEl, setAnchorEl] = useState(null);
@@ -77,7 +99,7 @@ const QuickDeviceActions = ({
   const active = card || expanded || Boolean(anchorEl);
 
   useEffect(() => {
-    if (!active || !device?.id || !access.can('command.view')) {
+    if (!active || !device?.id || !(canLock || canUnlock)) {
       return undefined;
     }
     const controller = new AbortController();
@@ -95,7 +117,7 @@ const QuickDeviceActions = ({
     };
     load();
     return () => controller.abort();
-  }, [access, active, device?.id]);
+  }, [canLock, canUnlock, active, device?.id]);
 
   const engineStop = useMemo(
     () => commands.find((command) => command.type === 'engineStop'),
@@ -126,6 +148,7 @@ const QuickDeviceActions = ({
   };
 
   const sendCommand = async () => {
+    if (!canSendCommand(access, criticalCommand?.type) || safety?.blocked) return;
     try {
       const response = await fetchOrThrow('/api/commands/send?confirmed=true', {
         method: 'POST',
@@ -167,7 +190,7 @@ const QuickDeviceActions = ({
       )}
       {showQuickButtons && (
         <>
-          {access.can('command.lock') && (
+          {canLock && (
             <ActionButton
               title="Bloquear motor"
               disabled={!engineStop}
@@ -176,7 +199,7 @@ const QuickDeviceActions = ({
               <LockIcon fontSize="small" />
             </ActionButton>
           )}
-          {access.can('command.unlock') && (
+          {canUnlock && (
             <ActionButton
               title="Desbloquear motor"
               disabled={!engineResume}
@@ -193,9 +216,9 @@ const QuickDeviceActions = ({
         </ActionButton>
       )}
       <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={closeMenu}>
-        {mobile && (access.can('command.lock') || access.can('command.unlock')) && (
+        {mobile && (canLock || canUnlock) && (
           <>
-            {access.can('command.lock') && (
+            {canLock && (
               <MenuItem
                 disabled={!engineStop}
                 onClick={(event) => requestCommand(event, engineStop)}
@@ -206,7 +229,7 @@ const QuickDeviceActions = ({
                 Bloquear motor
               </MenuItem>
             )}
-            {access.can('command.unlock') && (
+            {canUnlock && (
               <MenuItem
                 disabled={!engineResume}
                 onClick={(event) => requestCommand(event, engineResume)}
